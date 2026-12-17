@@ -288,5 +288,29 @@ check(RowOrder.move(["a", "b", "c", "d"], from: 1, to: 9, within: 0...2) == ["a"
 check(RowOrder.move(["a", "b", "c", "d"], from: 3, to: 0, within: 0...2) == ["a", "b", "c", "d"], "row outside section can't move")
 check(RowOrder.move(["a"], from: 5, to: 0, within: 0...0) == ["a"], "bad index ignored")
 
+// MARK: Windows never open over full-screen apps (a check of the source)
+
+do {
+    let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Source")
+    let files = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+    check(files.contains("main.swift"), "found the sources")
+    for file in files where file.hasSuffix(".swift") {
+        let text = (try? String(contentsOf: dir.appendingPathComponent(file), encoding: .utf8)) ?? ""
+        let floating = text.contains("canJoinAllSpaces") || text.contains("fullScreenAuxiliary")
+        // Only the drop-down list (a menu bar menu, like any other) may float over full-screen apps.
+        check(!floating || file == "Panel.swift", "\(file): no window floats over full-screen apps")
+        check(!text.contains(".floating") && !text.contains(".statusBar") && !text.contains(".modalPanel") || file == "Panel.swift",
+              "\(file): no raised window level")
+        if file == "Panel.swift" {
+            check(text.components(separatedBy: "fullScreenAuxiliary").count == 2, "Panel.swift: only the drop-down floats")
+        }
+        check(!text.contains("NSAlert"), "\(file): no free-floating alerts")
+    }
+    let main = (try? String(contentsOf: dir.appendingPathComponent("main.swift"), encoding: .utf8)) ?? ""
+    check(main.contains("window.level = .normal") && main.contains(".fullScreenNone"), "Settings is a normal window")
+    let store = (try? String(contentsOf: dir.appendingPathComponent("AllowListStore.swift"), encoding: .utf8)) ?? ""
+    check(store.contains("beginSheetModal(for: window"), "the Open panel is a sheet on Settings")
+}
+
 print("\(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

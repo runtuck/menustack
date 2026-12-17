@@ -86,7 +86,7 @@ enum Snapshot {
             let state = ListState(model: model)
             state.query = query
             state.selection = selection
-            let view = PanelView(state: state, actions: PanelActions(open: { _, _ in }, settings: {}, close: {}))
+            let view = PanelView(state: state, actions: PanelActions(open: { _, _ in }, settings: {}, close: {}, update: { nil }, installUpdate: {}))
             render(view, width: 340, dark: dark, to: out.appendingPathComponent("\(name).png"))
         }
 

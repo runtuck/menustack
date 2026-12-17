@@ -107,6 +107,9 @@ final class PanelController: NSObject, NSWindowDelegate {
     let state: ListState
     private let panel = DropPanel()
     var openSettings: () -> Void = {}
+    /// The newer version on GitHub, if there is one (read while the list draws, so it updates live).
+    var availableUpdate: () -> String? = { nil }
+    var installUpdate: () -> Void = {}
     /// What the menu bar icon should show: the list open, an app's menu open (with that app's icon), or nothing.
     enum IconState { case closed, list, app(NSImage) }
     var onIconChange: (IconState) -> Void = { _ in }
@@ -119,7 +122,9 @@ final class PanelController: NSObject, NSWindowDelegate {
         let view = PanelView(state: state, actions: PanelActions(
             open: { [weak self] row, secondary in self?.activate(row, secondary: secondary) },
             settings: { [weak self] in self?.close(); self?.openSettings() },
-            close: { [weak self] in self?.close() }
+            close: { [weak self] in self?.close() },
+            update: { [weak self] in self?.availableUpdate() },
+            installUpdate: { [weak self] in self?.close(); self?.installUpdate() }
         ))
         let host = NSHostingController(rootView: view)
         host.sizingOptions = [.preferredContentSize]
@@ -267,6 +272,8 @@ struct PanelActions {
     let open: (Row, Bool) -> Void
     let settings: () -> Void
     let close: () -> Void
+    let update: () -> String?
+    let installUpdate: () -> Void
 }
 
 // MARK: - Views
@@ -418,7 +425,14 @@ struct PanelView: View {
         HStack(spacing: 10) {
             Text(summary).font(.system(size: 11)).foregroundStyle(.secondary)
             Spacer()
-            Text("↩ open   ⌃↩ menu").font(.system(size: 11)).foregroundStyle(.tertiary)
+            if let version = actions.update() {
+                // The update cue: one click downloads, checks and installs it.
+                Button("Update to \(version)", action: actions.installUpdate)
+                    .buttonStyle(.borderedProminent).controlSize(.mini)
+                    .help("Download and install MenuStack \(version)")
+            } else {
+                Text("↩ open   ⌃↩ menu").font(.system(size: 11)).foregroundStyle(.tertiary)
+            }
             Button(action: actions.settings) { Image(systemName: "gearshape").font(.system(size: 13)) }
                 .buttonStyle(.plain).foregroundStyle(.secondary)
                 .help("Settings (⌘,)").accessibilityLabel("Settings")

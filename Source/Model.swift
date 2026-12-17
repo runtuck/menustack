@@ -144,10 +144,14 @@ final class Model {
     }
 
     func requestListAccess() {
-        listAccess = store.requestAccess()
-        if !listAccess { notice = "MenuStack still can’t open the menu bar list. Pick the file named group.com.apple.controlcenter.plist." }
-        else { notice = nil }
-        refresh()
+        let settings = NSApp.windows.first { $0.identifier == SettingsWindow.identifier && $0.isVisible }
+        store.requestAccess(attachedTo: settings) { [weak self] granted in
+            guard let self else { return }
+            listAccess = granted
+            if !granted { notice = "MenuStack still can’t open the menu bar list. Pick the file named group.com.apple.controlcenter.plist." }
+            else { notice = nil }
+            refresh()
+        }
     }
 
     // MARK: Scanning

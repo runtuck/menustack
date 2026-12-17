@@ -43,8 +43,9 @@ final class AllowListStore {
         return CFPreferencesAppSynchronize(appID)
     }
 
-    /// Shows an Open panel on the file's folder with only that file selectable. Returns true once access works.
-    func requestAccess() -> Bool {
+    /// Shows an Open panel on the file's folder with only that file selectable, as a sheet on `window` (Settings)
+    /// so it stays on Settings' desktop Space and never covers a full-screen app. `done` gets whether access works.
+    func requestAccess(attachedTo window: NSWindow?, done: @escaping @MainActor (Bool) -> Void) {
         let panel = NSOpenPanel()
         panel.title = "Allow MenuStack to Use the Menu Bar List"
         panel.message = "Select “group.com.apple.controlcenter.plist” and click Allow. MenuStack only switches apps on and off in this list, the same switches as System Settings › Menu Bar."
@@ -57,13 +58,20 @@ final class AllowListStore {
         panel.treatsFilePackagesAsDirectories = false
         let delegate = OnlyThisFile()
         panel.delegate = delegate
-        NSApp.activate()
-        let response = panel.runModal()
-        withExtendedLifetime(delegate) {}
-        guard response == .OK, let url = panel.url,
-              url.standardizedFileURL.path == Self.file.standardizedFileURL.path else { return hasAccess }
-        saveBookmark(for: url)
-        return hasAccess
+        let finish: (NSApplication.ModalResponse) -> Void = { [self] response in
+            withExtendedLifetime(delegate) {}
+            if response == .OK, let url = panel.url, url.standardizedFileURL.path == Self.file.standardizedFileURL.path {
+                saveBookmark(for: url)
+            }
+            done(hasAccess)
+        }
+        if let window, window.isVisible {
+            panel.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            // No Settings window to attach to (shouldn't happen: the button lives in Settings).
+            NSApp.activate()
+            finish(panel.runModal())
+        }
     }
 
     private func saveBookmark(for url: URL) {

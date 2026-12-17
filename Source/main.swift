@@ -39,6 +39,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
         model.anchorRect = { [weak self] in self?.statusAnchor() }
         panel.openSettings = { [weak self] in self?.showSettings() }
+        panel.availableUpdate = { [weak self] in self?.updater.updateAvailable?.description }
+        panel.installUpdate = { [weak self] in self?.updateNow() }
 
         hotkey = Hotkey { [weak self] in self?.togglePanel(fromHotkey: true) }
         prefs.onShortcutChange = { [weak self] id in self?.applyShortcut(id) }
@@ -106,7 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         menu.addItem(withTitle: "Settings…", action: #selector(openSettingsFromMenu), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         if let v = updater.updateAvailable {
-            menu.addItem(withTitle: "Update to \(v.description)…", action: #selector(openSettingsFromMenu), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "Update to \(v.description)…", action: #selector(updateNow), keyEquivalent: "").target = self
         } else {
             menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self
         }
@@ -123,6 +125,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc private func openPanelFromMenu() { togglePanel(fromHotkey: false) }
     @objc private func openSettingsFromMenu() { showSettings() }
     @objc private func checkForUpdates() { updater.check(); showSettings() }
+    /// One click: download, verify and install the update; Settings shows the progress and any problem.
+    @objc private func updateNow() { updater.update(); showSettings() }
     @objc private func restoreAll() { model.restoreAll(forget: true) }
     @objc private func quit() { NSApp.terminate(nil) }
 
@@ -132,6 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             let host = NSHostingController(rootView: view)
             let window = NSWindow(contentViewController: host)
             window.title = "MenuStack"
+            window.identifier = SettingsWindow.identifier
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.isReleasedWhenClosed = false
             window.setContentSize(NSSize(width: 500, height: 680))
@@ -177,6 +182,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         main.addItem(windowItem)
         return main
     }
+}
+
+/// The Settings window's identity, so sheets (the Open panel) can attach to it.
+enum SettingsWindow {
+    static let identifier = NSUserInterfaceItemIdentifier("MenuStackSettings")
 }
 
 /// The menu bar icon: a line (the menu bar) with a dropdown chevron under it. Drawn in code as a template image.
