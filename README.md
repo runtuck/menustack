@@ -71,7 +71,7 @@ Click an item and its app's menu takes the list's place, at the same spot under 
 
 ## Updates
 
-MenuStack checks GitHub for a newer release once a day. **Settings > Updates** shows your version, **Check for Updates**, and **Update to x.y.z** when one is out. Updating downloads the release zip from GitHub and only installs it if it matches the release's SHA-256 checksum **and** that checksum carries the maintainer's Ed25519 signature (the public key is built into MenuStack), so a file swapped on GitHub by someone else is refused. It then checks the bundle id, version and code signature, swaps the new app in and reopens. If any check fails nothing is changed. Switch off **Check for updates automatically** to stop the daily check.
+MenuStack checks GitHub for a newer release once a day. When one is out, the list shows an **Update to x.y.z** button and the menu bar icon's right-click menu has **Update to x.y.z…**: one click installs it. **Settings > Updates** shows your version, **Check for Updates**, and the update's progress. Updating downloads the release zip from GitHub and only installs it if it matches the release's SHA-256 checksum **and** that checksum carries the maintainer's Ed25519 signature (the public key is built into MenuStack), so a file swapped on GitHub by someone else is refused. It then checks the bundle id, version and code signature, swaps the new app in and reopens. If any check fails nothing is changed. Switch off **Check for updates automatically** to stop the daily check.
 
 ## Uninstall
 
