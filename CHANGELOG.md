@@ -1,0 +1,16 @@
+# Changelog
+
+## 1.0.0
+
+First public release.
+
+- Hide any app's menu bar icon with a switch in Settings. MenuStack uses macOS's own Allow in the Menu Bar list, so the clock, Control Center, Focus and the camera and microphone indicators keep working.
+- Click the MenuStack icon (or press Control-Option-Command-M) for a vertical list of your hidden icons: app icon, name and the item's own status where the app provides it.
+- Type to filter. Up and Down to move, Return to open the item's menu, Control-Return or right-click for its secondary menu, Esc to close.
+- Click an item and its app's own menu replaces the list at the same spot, as a native menu with its submenus and shortcuts. The MenuStack icon turns into that app's icon while its menu is open.
+- Arrange the list: hold Command and drag rows, or press Command-Option-Up/Down. Your order is kept; Reset List Order in Settings goes back to name order.
+- Optionally list the icons still in the menu bar too, in their own section.
+- Quitting, or Restore All Icons, puts every icon MenuStack hid back.
+- Guided setup for the two permissions (Accessibility and the menu bar list file), with clear help when macOS forgets them after an update.
+- Update checks against GitHub Releases (once a day, can be turned off), with one-click update that verifies the download's checksum.
+- Open at login, a choice of keyboard shortcuts, light and dark mode.
