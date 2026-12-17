@@ -6,6 +6,8 @@ Built for smaller screens and notched MacBooks. Menu bar hiders that collapse ic
 
 Free, open source, no account, nothing leaves your Mac.
 
+Watch the demo video: https://youtu.be/JyRxzQ4vtpA
+
 ![MenuStack's list of hidden menu bar icons, dropped down from the menu bar](docs/screenshot.png)
 
 ## Download
