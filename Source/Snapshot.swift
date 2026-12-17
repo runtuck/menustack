@@ -81,12 +81,12 @@ enum Snapshot {
         write(StatusIcon.image(), scale: 4, to: iconDir.appendingPathComponent("status-icon.png"))
 
         func panel(_ name: String, query: String = "", selection: Int? = 0, showVisible: Bool = false,
-                   rows: [Row]? = nil, dark: Bool = false) {
+                   rows: [Row]? = nil, dark: Bool = false, update: String? = nil) {
             let model = Model(demoRows: rows ?? (showVisible ? all : hiddenOnly), demoChoices: choices(), showVisible: showVisible)
             let state = ListState(model: model)
             state.query = query
             state.selection = selection
-            let view = PanelView(state: state, actions: PanelActions(open: { _, _ in }, settings: {}, close: {}, update: { nil }, installUpdate: {}))
+            let view = PanelView(state: state, actions: PanelActions(open: { _, _ in }, settings: {}, close: {}, update: { update }, installUpdate: {}))
             render(view, width: 340, dark: dark, to: out.appendingPathComponent("\(name).png"))
         }
 
@@ -98,6 +98,8 @@ enum Snapshot {
         let mixed = Array(hiddenOnly.prefix(6)) + all.filter { !$0.isHidden }
         panel("panel-visible", selection: 0, showVisible: true, rows: mixed)
         panel("panel-empty", selection: nil, rows: [])
+        panel("panel-update", selection: 1, update: "1.0.2")
+        panel("panel-update-dark", selection: 1, dark: true, update: "1.0.2")
 
         let prefs = Preferences()
         let settingsModel = Model(demoRows: hiddenOnly, demoChoices: choices())
@@ -106,6 +108,10 @@ enum Snapshot {
                 .frame(height: 1180)
             render(view, width: 500, dark: dark, to: out.appendingPathComponent(dark ? "settings-dark.png" : "settings.png"))
         }
+        // First run: nothing allowed yet, so Settings shows the two setup steps.
+        let fresh = Model(demoRows: [], demoChoices: [], setUp: false)
+        render(SettingsView(model: fresh, prefs: prefs, updater: Updater(), quit: {}).frame(height: 900),
+               width: 500, dark: false, to: out.appendingPathComponent("settings-first-run.png"))
         print("snapshots in \(out.path)")
     }
 

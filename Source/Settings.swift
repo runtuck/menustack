@@ -85,12 +85,12 @@ struct SettingsView: View {
     private var setup: some View {
         Section {
             StepRow(done: model.axTrusted, number: 1, title: "Allow Accessibility",
-                    text: "Lets MenuStack read menu bar items and open their menus. After an update, macOS may need you to switch it on again: if MenuStack is listed but not working, remove it with − and add it again.",
+                    text: "Lets MenuStack read your menu bar items and open their menus, the same way VoiceOver does. You allow it once; updates keep it.",
                     button: "Open Accessibility Settings", action: model.requestAccessibility)
             StepRow(done: model.listAccess && model.listReadable, number: 2, title: "Allow the menu bar list",
                     text: model.listAccess && !model.listReadable
                         ? "MenuStack can open the file but couldn’t read the list in it. Open System Settings › Menu Bar once, then try again."
-                        : "Pick the file MenuStack shows you. It holds the same switches as System Settings › Menu Bar › Allow in the Menu Bar, and MenuStack only flips those.",
+                        : "Lets MenuStack hide icons. Pick the file it shows you: it holds the Allow in the Menu Bar switches from System Settings, and MenuStack only flips those.",
                     button: "Choose File…", action: model.requestListAccess)
         } header: {
             Text("Set up")
@@ -194,9 +194,9 @@ struct StepRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             ZStack {
-                Circle().fill(done ? Color.green : Color.accentColor).frame(width: 22, height: 22)
+                Circle().fill(done ? Color.green : Brand.accent).frame(width: 22, height: 22)
                 if done { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white) }
-                else { Text("\(number)").font(.system(size: 12, weight: .bold)).foregroundStyle(.white) }
+                else { Text("\(number)").font(.system(size: 12, weight: .bold)).foregroundStyle(Brand.ink) }
             }
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {

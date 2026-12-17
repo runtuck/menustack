@@ -268,6 +268,13 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 }
 
+/// MenuStack's own accent: the yellow of its icon. Used for its own marks (setup steps, the update button);
+/// the list's selection keeps the system highlight so it matches the native app menus that replace it.
+enum Brand {
+    static let accent = Color(red: 1.0, green: 0.839, blue: 0.039)
+    static let ink = Color(red: 0.067, green: 0.067, blue: 0.067)
+}
+
 struct PanelActions {
     let open: (Row, Bool) -> Void
     let settings: () -> Void
@@ -427,8 +434,13 @@ struct PanelView: View {
             Spacer()
             if let version = actions.update() {
                 // The update cue: one click downloads, checks and installs it.
-                Button("Update to \(version)", action: actions.installUpdate)
-                    .buttonStyle(.borderedProminent).controlSize(.mini)
+                Button(action: actions.installUpdate) {
+                    Label("Update to \(version)", systemImage: "arrow.down.circle.fill")
+                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(Brand.ink)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Capsule().fill(Brand.accent))
+                }
+                .buttonStyle(.plain)
                     .help("Download and install MenuStack \(version)")
             } else {
                 Text("↩ open   ⌃↩ menu").font(.system(size: 11)).foregroundStyle(.tertiary)

@@ -4,6 +4,7 @@
 
 - Easier updates: when a new version is out, the list shows an Update button, and the menu bar icon's right-click menu has Update to (version). One click downloads, checks and installs it; Settings shows the progress.
 - The Open panel for the menu bar list now opens as a sheet on the Settings window, so it can never cover a full-screen app.
+- Setup steps say in one line why each permission is needed, and MenuStack's yellow marks its own controls (setup steps, the update button).
 
 ## 1.0.0
 

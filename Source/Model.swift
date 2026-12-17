@@ -112,14 +112,14 @@ final class Model {
 
     #if SNAPSHOT
     /// Demo state for screenshots and the release video (snapshot builds only, never shipped).
-    init(demoRows: [Row], demoChoices: [HideChoice], showVisible: Bool = false) {
+    init(demoRows: [Row], demoChoices: [HideChoice], showVisible: Bool = false, setUp: Bool = true) {
         showVisibleItems = showVisible
         hiddenKeys = []
         switchedOff = []
         temporarilyShown = []
-        axTrusted = true
-        listAccess = true
-        listReadable = true
+        axTrusted = setUp
+        listAccess = setUp
+        listReadable = setUp
         rows = demoRows
         choices = demoChoices
         isDemo = true
