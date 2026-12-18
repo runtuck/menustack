@@ -427,11 +427,25 @@ final class Model {
         let pids = relatedPIDs(for: row)
         OpenLog.note("open \(row.appName) hidden=\(row.isHidden) item=\(row.item.map { "\($0.frame ?? .zero)" } ?? "none") secondary=\(secondary)")
         if let item = row.item {
-            let result = await read(item.element, pids: pids, secondary: secondary)
+            // A hidden item sits parked off screen. An app that places its own panel under its icon would put it
+            // there too, squeezed against the screen edge (an empty sliver once moved). So while parked, a panel
+            // that opens is closed again and the item is shown for a moment instead, as the app expects.
+            let parked = row.isHidden && !(item.frame.map(MenuBarReader.isOnMenuBar) ?? false)
+            let result = await read(item.element, pids: pids, secondary: secondary, movePanels: !parked)
             OpenLog.note("  direct: \(result)")
             switch result {
             case .menu(let entries): return .menu(entries, item: item.element, secondary: secondary, temporary: nil)
             case .opened: return .opened
+            case .panel(let windows):
+                if await closePanels(windows, of: item.element, pids: pids, secondary: secondary) {
+                    OpenLog.note("  closed the parked panel; opening by showing")
+                    return await openByShowing(row, secondary: secondary, pids: pids)
+                }
+                // It wouldn't close: better where the user can see it than off screen.
+                if let anchor = anchorRect?() {
+                    for p in WindowWatch.newPanels(of: pids, since: []) where windows.contains(p.id) { MenuMirror.move(p, under: anchor) }
+                }
+                return .opened
             case .nothing: break
             }
         }
@@ -442,9 +456,12 @@ final class Model {
 
     private enum ReadResult: CustomStringConvertible {
         case menu([MenuEntry]), opened, nothing
+        /// Panels opened and left where the app put them (`movePanels` was false).
+        case panel(Set<CGWindowID>)
         var description: String {
             switch self {
             case .menu(let e): "menu(\(e.count) entries)"
+            case .panel(let w): "panel(\(w.count))"
             case .opened: "opened"
             case .nothing: "nothing"
             }
@@ -453,18 +470,19 @@ final class Model {
 
     /// Opens or reads an item. `clickAt` (screen coordinates, top-left origin) is where the item is drawn in the
     /// menu bar; if Accessibility can't open it, a real click there is the last resort.
-    private func read(_ item: AXRef, pids: Set<pid_t>, secondary: Bool, clickAt: CGPoint? = nil) async -> ReadResult {
+    private func read(_ item: AXRef, pids: Set<pid_t>, secondary: Bool, clickAt: CGPoint? = nil,
+                      movePanels: Bool = true) async -> ReadResult {
         // Accessibility calls wait on the other app, so they run off the main thread.
         // A menu Accessibility can read while closed is copied without opening the real one at all.
         if !secondary, let entries = await Task.detached(operation: {
             MenuMirror.menu(of: item.element).flatMap { MenuMirror.read($0) }
-        }).value {
+        }).value, !MenuEntry.isBlank(entries) {
             return .menu(entries)
         }
         var frontBefore = NSWorkspace.shared.frontmostApplication?.processIdentifier
         var before = Set(WindowWatch.windows(of: pids).map(\.id))
         if await Task.detached(operation: { MenuBarReader.press(item, secondary: secondary) }).value {
-            let result = await watch(item, pids: pids, before: before, frontBefore: frontBefore)
+            let result = await watch(item, pids: pids, before: before, frontBefore: frontBefore, movePanels: movePanels)
             if case .nothing = result {} else { return result }
         }
         guard clickAt != nil else { return .nothing }
@@ -483,16 +501,18 @@ final class Model {
         frontBefore = NSWorkspace.shared.frontmostApplication?.processIdentifier
         before = Set(WindowWatch.windows(of: pids).map(\.id))
         await Task.detached(operation: { MenuBarReader.click(at: point, secondary: secondary) }).value
-        return await watch(item, pids: pids, before: before, frontBefore: frontBefore)
+        return await watch(item, pids: pids, before: before, frontBefore: frontBefore, movePanels: movePanels)
     }
 
     /// Waits up to about 0.8 s for what an item opened: a menu is read and closed again at once (so its copy
     /// can take the list's place), a popover or panel is moved under MenuStack's icon.
-    private func watch(_ item: AXRef, pids: Set<pid_t>, before: Set<CGWindowID>, frontBefore: pid_t?) async -> ReadResult {
+    private func watch(_ item: AXRef, pids: Set<pid_t>, before: Set<CGWindowID>, frontBefore: pid_t?,
+                       movePanels: Bool = true) async -> ReadResult {
         for _ in 0..<20 {
             let found: (open: Bool, entries: [MenuEntry]?) = await Task.detached(operation: {
                 guard let menu = MenuMirror.menu(of: item.element) else { return (false, nil) }
-                guard let entries = MenuMirror.read(menu) else { return (true, nil) }
+                // A copy with nothing in it would be an empty menu: leave the real one open instead.
+                guard let entries = MenuMirror.read(menu), !MenuEntry.isBlank(entries) else { return (true, nil) }
                 MenuMirror.cancel(menu)
                 // Let the real menu finish closing before the copy opens.
                 for _ in 0..<10 where MenuMirror.menu(of: item.element) != nil { usleep(10_000) }
@@ -501,6 +521,7 @@ final class Model {
             if found.open { return found.entries.map { .menu($0) } ?? .opened }
             let panels = WindowWatch.newPanels(of: pids, since: before)
             if !panels.isEmpty {
+                if !movePanels { return .panel(Set(panels.map(\.id))) }
                 if let anchor = anchorRect?() {
                     for p in panels { MenuMirror.move(p, under: anchor) }
                     // Some popovers place themselves once more after appearing.
@@ -514,6 +535,17 @@ final class Model {
         let opened = !WindowWatch.newWindows(of: pids, since: before).isEmpty
             || NSWorkspace.shared.frontmostApplication?.processIdentifier != frontBefore
         return opened ? .opened : .nothing
+    }
+
+    /// Closes panels an item opened (pressing the item again, as a toggle) and waits up to 0.6 s for them to go.
+    private func closePanels(_ windows: Set<CGWindowID>, of item: AXRef, pids: Set<pid_t>, secondary: Bool) async -> Bool {
+        _ = await Task.detached(operation: { MenuBarReader.press(item, secondary: secondary) }).value
+        for _ in 0..<15 {
+            try? await Task.sleep(for: .milliseconds(40))
+            let open = Set(WindowWatch.windows(of: pids).map(\.id))
+            if open.isDisjoint(with: windows) { return true }
+        }
+        return false
     }
 
     /// Hides an item shown for an open that was abandoned before its menu appeared.
@@ -615,7 +647,7 @@ final class Model {
             endTemporary(keys, token: token)
             notice = "\(row.appName) didn’t open its menu. Try again, or open \(row.appName) itself."
             return .nothing
-        case .opened:
+        case .opened, .panel:
             // Hide it again once what it opened closes: seen and gone, or after 10 minutes.
             openTask?.cancel()
             openTask = Task { @MainActor [weak self] in

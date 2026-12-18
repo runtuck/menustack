@@ -288,6 +288,23 @@ check(RowOrder.move(["a", "b", "c", "d"], from: 1, to: 9, within: 0...2) == ["a"
 check(RowOrder.move(["a", "b", "c", "d"], from: 3, to: 0, within: 0...2) == ["a", "b", "c", "d"], "row outside section can't move")
 check(RowOrder.move(["a"], from: 5, to: 0, within: 0...0) == ["a"], "bad index ignored")
 
+// MARK: Blank menu copies
+
+do {
+    let blankRow = MenuEntry(path: [0], title: "", enabled: true, checked: false, keyChar: nil, keyModifiers: 0, children: nil, element: nil)
+    let spaces = MenuEntry(path: [1], title: "  ", enabled: true, checked: false, keyChar: nil, keyModifiers: 0, children: nil, element: nil)
+    let titled = MenuEntry(path: [2], title: "Quit", enabled: true, checked: false, keyChar: nil, keyModifiers: 0, children: nil, element: nil)
+    let emptySub = MenuEntry(path: [3], title: "", enabled: true, checked: false, keyChar: nil, keyModifiers: 0, children: [blankRow], element: nil)
+    let fullSub = MenuEntry(path: [4], title: "", enabled: true, checked: false, keyChar: nil, keyModifiers: 0, children: [titled], element: nil)
+    check(MenuEntry.isBlank([]), "no entries is blank")
+    check(MenuEntry.isBlank([blankRow, .separator(path: [9]), spaces]), "untitled custom rows and separators are blank")
+    check(MenuEntry.isBlank([emptySub]), "an untitled submenu of blanks is blank")
+    check(!MenuEntry.isBlank([blankRow, titled]), "one titled entry is enough")
+    check(!MenuEntry.isBlank([fullSub]), "a titled entry inside a submenu counts")
+    check(!MenuEntry.isBlank([MenuEntry(path: [5], title: "Pause", enabled: false, checked: false, keyChar: nil, keyModifiers: 0, children: nil, element: nil)]),
+          "a disabled titled entry still shows something")
+}
+
 // MARK: Windows never open over full-screen apps (a check of the source)
 
 do {

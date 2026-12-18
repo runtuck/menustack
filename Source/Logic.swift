@@ -307,6 +307,15 @@ struct MenuEntry: Identifiable, Sendable {
     }
 
     /// Drops leading, trailing and doubled separators.
+    /// A copy with nothing to show: no entry has a title (custom views, image-only rows, or nothing readable).
+    /// Showing it would be an empty menu, so the app's real menu or window is opened instead.
+    static func isBlank(_ entries: [MenuEntry]) -> Bool {
+        !entries.contains { entry in
+            !entry.isSeparator && (!entry.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || !isBlank(entry.children ?? []))
+        }
+    }
+
     static func tidy(_ entries: [MenuEntry]) -> [MenuEntry] {
         var out: [MenuEntry] = []
         for e in entries {

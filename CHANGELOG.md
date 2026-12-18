@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- Fixed: apps whose menu bar icon opens a panel of their own (Lidlog, for example) could open as a small empty box under the MenuStack icon. A hidden icon sits off screen, and such apps size their panel to fit there. MenuStack now closes that squeezed panel and shows the icon for a moment instead, so the app opens its panel at full size, then moves it under the MenuStack icon.
+- A menu MenuStack can't read anything from (only custom drawn rows) is no longer copied as an empty menu; the app's own menu opens instead.
+
 ## 1.0.1
 
 - Easier updates: when a new version is out, the list shows an Update button, and the menu bar icon's right-click menu has Update to (version). One click downloads, checks and installs it; Settings shows the progress.
