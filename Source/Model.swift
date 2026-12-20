@@ -222,6 +222,11 @@ final class Model {
         listReadable = true
         currentList = list
         var changes: [String: Bool] = [:]
+        // MenuStack's own icon always stays in the menu bar, whoever switched it off.
+        let own = list.ownEntries(Self.me)
+        hiddenKeys.subtract(own.keys)
+        switchedOff.subtract(own.keys)
+        for key in own.switchedOff { changes[key] = true }
         var hiding = Set<String>()
         let opening = Set(temporaryOwner.keys)
         for key in temporarilyShown where !opening.contains(key) { changes[key] = false }
@@ -274,6 +279,9 @@ final class Model {
     }
 
     // MARK: Hiding choices
+
+    /// This copy of MenuStack, as the allow list names apps.
+    static let me = AppIdentity(bundleID: Bundle.main.bundleIdentifier, executablePath: Bundle.main.executablePath)
 
     func setHidden(_ choice: HideChoice, _ hide: Bool) {
         if hide {

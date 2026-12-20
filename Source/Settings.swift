@@ -173,7 +173,12 @@ struct SettingsView: View {
 
     private var updateStatus: String? {
         switch updater.state {
-        case .idle: return updater.lastCheck.map { "Last checked \($0.formatted(.relative(presentation: .named)))." }
+        case .idle:
+            guard let last = updater.lastCheck else { return nil }
+            let when = last.formatted(.relative(presentation: .named))
+            // Only a result this version found is shown; otherwise a check is on its way (see Updater.checkIfDue).
+            guard updater.lastCheckedBy == updater.current.description else { return "Last checked \(when)." }
+            return ReleaseCheck.lastResultText(found: updater.lastFound, current: updater.current.description, when: when)
         case .checking: return "Checking…"
         case .upToDate: return "MenuStack is up to date."
         case .available(let v): return "MenuStack \(v.description) is available. Updating restarts MenuStack."

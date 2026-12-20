@@ -12,8 +12,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION=1.0.2
-BUILD=3
+VERSION=1.0.3
+BUILD=4
 MIN_MACOS=26.0
 MODE=${1:-build}
 SOURCES=(Source/Logic.swift Source/MenuBar.swift Source/AllowListStore.swift Source/Model.swift Source/Mirror.swift Source/Hotkey.swift Source/Updater.swift Source/Panel.swift Source/Settings.swift Source/main.swift)

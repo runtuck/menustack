@@ -17,7 +17,7 @@ Get the latest `MenuStack-x.y.z.zip` from [Releases](https://github.com/runtuck/
 To check the download, compare its checksum with the `.sha256` file on the release page:
 
 ```sh
-shasum -a 256 ~/Downloads/MenuStack-1.0.0.zip
+shasum -a 256 ~/Downloads/MenuStack-*.zip
 ```
 
 ## Install

@@ -18,6 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.autosaveName = "MenuStack"
         statusItem.behavior = []
+        // An item dragged out of the menu bar in an older version stays out after a relaunch unless shown again.
+        statusItem.isVisible = true
         if let button = statusItem.button {
             button.image = StatusIcon.image()
             button.setAccessibilityLabel("MenuStack")
@@ -134,14 +136,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if settingsWindow == nil {
             let view = SettingsView(model: model, prefs: prefs, updater: updater, quit: { NSApp.terminate(nil) })
             let host = NSHostingController(rootView: view)
+            // The form scrolls inside the window; without this the window grows to the form's full height.
+            host.sizingOptions = []
             let window = NSWindow(contentViewController: host)
             window.title = "MenuStack"
             window.identifier = SettingsWindow.identifier
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.isReleasedWhenClosed = false
-            window.setContentSize(NSSize(width: 500, height: 680))
+            window.contentMinSize = NSSize(width: 440, height: 360)
+            window.setContentSize(NSSize(width: 500, height: 640))
             window.center()
-            window.setFrameAutosaveName("MenuStackSettings")
+            // Remembers the size and place you leave it at, then keeps it on the screen it opens on. (A new name:
+            // 1.0.2 and earlier saved the window at the form's full height.)
+            window.setFrameAutosaveName("MenuStackSettingsWindow")
+            if let visible = (window.screen ?? NSScreen.main)?.visibleFrame {
+                window.setFrame(SettingsFrame.clamp(window.frame, to: visible), display: false)
+            }
             // A normal window: never shown over a full-screen app, never on every Space.
             window.level = .normal
             window.collectionBehavior = [.managed, .participatesInCycle, .fullScreenNone]
@@ -149,6 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             settingsWindow = window
         }
         model.refresh()
+        updater.checkIfDue()
         // While Settings is open MenuStack acts as a regular app (Dock icon, app menu), so macOS shows the window
         // on a desktop Space and switches there instead of floating it over a full-screen app.
         if NSApp.activationPolicy() != .regular {

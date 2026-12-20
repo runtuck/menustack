@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3
+
+- MenuStack never hides its own icon. If its switch in System Settings › Menu Bar › Allow in the Menu Bar is turned off, MenuStack turns it back on, and its icon is shown again at every launch, including after an update.
+- Settings opens at a comfortable size that fits your screen and scrolls inside, instead of growing to the full screen height. It remembers the size you leave it at.
+- Settings shows the result of the last update check ("Up to date" or which version is out), and checks again when the last check was made by a different version of MenuStack.
+- The README's checksum example works for any version.
+
 ## 1.0.2
 
 - Fixed: apps whose menu bar icon opens a panel of their own (Lidlog, for example) could open as a small empty box under the MenuStack icon. A hidden icon sits off screen, and such apps size their panel to fit there. MenuStack now closes that squeezed panel and shows the icon for a moment instead, so the app opens its panel at full size, then moves it under the MenuStack icon.

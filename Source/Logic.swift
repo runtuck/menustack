@@ -156,6 +156,13 @@ struct AllowList {
     }
 
     /// Every entry keyed by `ref` (normally one).
+    /// MenuStack's own entries (matched by its key only, never by another app's locations): their keys, and
+    /// which are switched off. MenuStack is where hidden icons live, so it never hides itself.
+    func ownEntries(_ me: AppIdentity) -> (keys: Set<String>, switchedOff: Set<String>) {
+        let own = entries.filter { me.matches($0.key) }
+        return (Set(own.map(\.key.key)), Set(own.filter { !$0.isAllowed }.map(\.key.key)))
+    }
+
     func entryIndices(forKey ref: AppRef) -> [Int] { entries.filter { $0.key == ref }.map(\.index) }
 
     /// nil if no entry has this key; otherwise whether every one of them is allowed.
@@ -458,9 +465,36 @@ enum ReleaseCheck {
         return nil
     }
 
-    static func isDue(lastCheck: Date?, now: Date, interval: TimeInterval = 86_400) -> Bool {
+    static func isDue(lastCheck: Date?, now: Date, interval: TimeInterval = 86_400,
+                      checkedBy: String? = nil, current: String? = nil) -> Bool {
         guard let lastCheck else { return true }
+        // A check made by another version of MenuStack (before an update, or a copy put back) says nothing about
+        // this one, so it is checked again.
+        if let current, checkedBy != current { return true }
         return now.timeIntervalSince(lastCheck) >= interval || lastCheck > now
+    }
+
+    /// What Settings says about the last check while no check is running.
+    static func lastResultText(found: String?, current: String, when: String) -> String {
+        if let found, let v = Version(found), let c = Version(current), v > c {
+            return "MenuStack \(found) was available when last checked \(when)."
+        }
+        return "Up to date when last checked \(when)."
+    }
+}
+
+// MARK: - Settings window
+
+enum SettingsFrame {
+    /// Fits a window frame inside the visible screen frame: shrunk if larger (down to a usable minimum), then moved
+    /// back on screen.
+    static func clamp(_ frame: CGRect, to visible: CGRect, minSize: CGSize = CGSize(width: 440, height: 360)) -> CGRect {
+        var f = frame
+        f.size.width = max(min(f.width, visible.width), min(minSize.width, visible.width))
+        f.size.height = max(min(f.height, visible.height), min(minSize.height, visible.height))
+        f.origin.x = min(max(f.minX, visible.minX), visible.maxX - f.width)
+        f.origin.y = min(max(f.minY, visible.minY), visible.maxY - f.height)
+        return f
     }
 }
 

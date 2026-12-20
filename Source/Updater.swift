@@ -22,6 +22,13 @@ final class Updater {
     private(set) var lastCheck: Date? {
         didSet { UserDefaults.standard.set(lastCheck, forKey: "lastUpdateCheck") }
     }
+    /// The version that made the last successful check, and the latest release it found.
+    private(set) var lastCheckedBy: String? {
+        didSet { UserDefaults.standard.set(lastCheckedBy, forKey: "lastUpdateCheckBy") }
+    }
+    private(set) var lastFound: String? {
+        didSet { UserDefaults.standard.set(lastFound, forKey: "lastUpdateFound") }
+    }
     var automatic: Bool {
         didSet {
             UserDefaults.standard.set(automatic, forKey: "autoCheckUpdates")
@@ -49,6 +56,8 @@ final class Updater {
     init() {
         automatic = UserDefaults.standard.object(forKey: "autoCheckUpdates") as? Bool ?? true
         lastCheck = UserDefaults.standard.object(forKey: "lastUpdateCheck") as? Date
+        lastCheckedBy = UserDefaults.standard.string(forKey: "lastUpdateCheckBy")
+        lastFound = UserDefaults.standard.string(forKey: "lastUpdateFound")
         timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkIfDue() }
         }
@@ -61,7 +70,8 @@ final class Updater {
     }
 
     func checkIfDue() {
-        guard automatic, ReleaseCheck.isDue(lastCheck: lastCheck, now: Date()) else { return }
+        guard automatic, ReleaseCheck.isDue(lastCheck: lastCheck, now: Date(),
+                                            checkedBy: lastCheckedBy, current: current.description) else { return }
         check()
     }
 
@@ -76,11 +86,17 @@ final class Updater {
                 lastCheck = Date()
                 guard data.count < 2_000_000 else { state = .failed("GitHub didn’t answer as expected."); return }
                 guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-                    state = (response as? HTTPURLResponse)?.statusCode == 404 ? .upToDate : .failed("GitHub didn’t answer as expected.")
+                    if (response as? HTTPURLResponse)?.statusCode == 404 {
+                        lastCheckedBy = current.description; lastFound = nil; state = .upToDate
+                    } else {
+                        state = .failed("GitHub didn’t answer as expected.")
+                    }
                     return
                 }
                 guard let info = ReleaseCheck.parse(data) else { state = .failed("The latest release looks wrong, so it was ignored."); return }
                 latest = info
+                lastCheckedBy = current.description
+                lastFound = info.version.description
                 state = info.version > current ? .available(info.version) : .upToDate
             } catch {
                 state = .failed("Couldn’t reach GitHub.")

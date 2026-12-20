@@ -288,6 +288,53 @@ check(RowOrder.move(["a", "b", "c", "d"], from: 1, to: 9, within: 0...2) == ["a"
 check(RowOrder.move(["a", "b", "c", "d"], from: 3, to: 0, within: 0...2) == ["a", "b", "c", "d"], "row outside section can't move")
 check(RowOrder.move(["a"], from: 5, to: 0, within: 0...0) == ["a"], "bad index ignored")
 
+// MARK: MenuStack never hides itself
+
+do {
+    let list = try AllowList(data: sample())
+    let tool = AppIdentity(bundleID: nil, executablePath: "/Users/me/Applications/Tool.app/Contents/MacOS/Tool")
+    let toolKey = AppRef.binary("/Users/me/Applications/Tool.app/Contents/MacOS/Tool").key
+    let mine = list.ownEntries(tool)
+    check(mine.keys == [toolKey] && mine.switchedOff == [toolKey], "own switched-off entry is found to switch back on")
+    let clip = AppIdentity(bundleID: "com.example.clipboard", executablePath: nil)
+    let clipOwn = list.ownEntries(clip)
+    check(clipOwn.keys == [AppRef.bundle("com.example.clipboard").key] && clipOwn.switchedOff.isEmpty,
+          "allowed own entry left alone; another app's entry that lists it is not touched")
+    let helper = AppIdentity(bundleID: "com.example.wingHelper", executablePath: nil)
+    check(list.ownEntries(helper).keys.isEmpty, "no own entry: nothing of another app's is switched")
+} catch { check(false, "sample parses: \(error)") }
+
+// MARK: Update check across versions
+
+do {
+    let now = Date(timeIntervalSince1970: 1_000_000)
+    let recent = now.addingTimeInterval(-600)
+    check(!ReleaseCheck.isDue(lastCheck: recent, now: now, checkedBy: "1.0.1", current: "1.0.1"), "recent check by this version: not due")
+    check(ReleaseCheck.isDue(lastCheck: recent, now: now, checkedBy: "1.0.2", current: "1.0.1"), "check made by another version: due")
+    check(ReleaseCheck.isDue(lastCheck: recent, now: now, checkedBy: nil, current: "1.0.1"), "check from before versions were stored: due")
+    check(ReleaseCheck.isDue(lastCheck: now.addingTimeInterval(-90_000), now: now, checkedBy: "1.0.1", current: "1.0.1"), "a day old: due")
+    check(ReleaseCheck.lastResultText(found: "1.0.2", current: "1.0.1", when: "now").contains("1.0.2 was available"), "last result names the newer version")
+    check(ReleaseCheck.lastResultText(found: "1.0.1", current: "1.0.1", when: "now").hasPrefix("Up to date"), "last result up to date")
+    check(ReleaseCheck.lastResultText(found: nil, current: "1.0.1", when: "now").hasPrefix("Up to date"), "no release found: up to date")
+}
+
+// MARK: Settings window fits the screen
+
+do {
+    let screen = CGRect(x: 0, y: 0, width: 1800, height: 1130)
+    let tall = SettingsFrame.clamp(CGRect(x: 650, y: -20, width: 500, height: 1300), to: screen)
+    check(tall.height == 1130 && tall.minY == 0 && tall.maxY <= screen.maxY, "too tall: shrunk to the screen")
+    let off = SettingsFrame.clamp(CGRect(x: 1700, y: 900, width: 500, height: 640), to: screen)
+    check(off.maxX == 1800 && off.maxY == 1130 && off.size == CGSize(width: 500, height: 640), "off the edge: moved back, size kept")
+    let fine = CGRect(x: 100, y: 100, width: 500, height: 640)
+    check(SettingsFrame.clamp(fine, to: screen) == fine, "fitting frame unchanged")
+    let tiny = SettingsFrame.clamp(CGRect(x: 0, y: 0, width: 100, height: 100), to: screen)
+    check(tiny.size == CGSize(width: 440, height: 360), "never smaller than usable")
+    let second = CGRect(x: 1800, y: 0, width: 1440, height: 875)
+    let moved = SettingsFrame.clamp(CGRect(x: 100, y: 100, width: 500, height: 640), to: second)
+    check(second.contains(moved), "frame from another screen moved onto this one")
+}
+
 // MARK: Blank menu copies
 
 do {
@@ -325,6 +372,12 @@ do {
     }
     let main = (try? String(contentsOf: dir.appendingPathComponent("main.swift"), encoding: .utf8)) ?? ""
     check(main.contains("window.level = .normal") && main.contains(".fullScreenNone"), "Settings is a normal window")
+    check(main.contains("statusItem.isVisible = true") && main.contains("statusItem.behavior = []"),
+          "MenuStack's icon is shown at every launch and can't be dragged out of the menu bar")
+    check(main.contains("host.sizingOptions = []") && main.contains("SettingsFrame.clamp"), "Settings fits the screen")
+    let model = (try? String(contentsOf: dir.appendingPathComponent("Model.swift"), encoding: .utf8)) ?? ""
+    check(model.contains("list.ownEntries(Self.me)") && model.contains("hiddenKeys.subtract(own.keys)"),
+          "enforce keeps MenuStack's own icon switched on")
     let store = (try? String(contentsOf: dir.appendingPathComponent("AllowListStore.swift"), encoding: .utf8)) ?? ""
     check(store.contains("beginSheetModal(for: window"), "the Open panel is a sheet on Settings")
 }
