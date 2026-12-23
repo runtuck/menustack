@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             }
         }
         model.anchorRect = { [weak self] in self?.statusAnchor() }
+        model.showMenu = { [weak self] menu in self?.showFromIcon(menu) }
         panel.openSettings = { [weak self] in self?.showSettings() }
         panel.availableUpdate = { [weak self] in self?.updater.updateAvailable?.description }
         panel.installUpdate = { [weak self] in self?.updateNow() }
@@ -102,6 +103,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             if !fromHotkey || mouseScreen?.frame.intersects(rect) == true { anchor = rect }
         }
         panel.show(below: anchor)
+    }
+
+    /// Shows a menu from MenuStack's icon (as its own menu would be) and returns when it closes.
+    private func showFromIcon(_ menu: NSMenu) {
+        statusItem.menu = menu
+        statusItem.button?.performClick(nil)
+        statusItem.menu = nil
     }
 
     private func showMenu() {

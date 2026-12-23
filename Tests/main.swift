@@ -335,6 +335,26 @@ do {
     check(second.contains(moved), "frame from another screen moved onto this one")
 }
 
+// MARK: Menus with rows the app draws itself
+
+check(MenuCopy.canCopy(copied: 10, uncopyable: 0, customViews: 0), "plain menu is copied")
+check(MenuCopy.canCopy(copied: 10, uncopyable: 2, customViews: 0), "a few odd rows still copy")
+check(!MenuCopy.canCopy(copied: 10, uncopyable: 2, customViews: 2), "custom-drawn rows (color swatches, sliders): real menu instead")
+check(!MenuCopy.canCopy(copied: 2, uncopyable: 3, customViews: 0), "mostly uncopyable: real menu")
+check(!MenuCopy.canCopy(copied: 0, uncopyable: 0, customViews: 0), "empty: real menu")
+
+do {
+    let visible = CGRect(x: 0, y: 0, width: 1800, height: 1130)
+    let under = MenuCopy.origin(under: CGRect(x: 1400, y: 1126, width: 24, height: 0), menuWidth: 260, visible: visible)
+    check(under == CGPoint(x: 1400, y: 1126), "copied menu hangs right under the icon")
+    let high = MenuCopy.origin(under: CGRect(x: 1400, y: 1150, width: 24, height: 0), menuWidth: 260, visible: visible)
+    check(high.y == 1130, "never starts inside the menu bar (that adds scroll arrows)")
+    let edge = MenuCopy.origin(under: CGRect(x: 1700, y: 1126, width: 24, height: 0), menuWidth: 260, visible: visible)
+    check(edge.x == 1540, "kept inside the screen's right edge")
+    let left = MenuCopy.origin(under: CGRect(x: -30, y: 1126, width: 24, height: 0), menuWidth: 260, visible: visible)
+    check(left.x == 0, "kept inside the screen's left edge")
+}
+
 // MARK: Blank menu copies
 
 do {
@@ -378,6 +398,9 @@ do {
     let model = (try? String(contentsOf: dir.appendingPathComponent("Model.swift"), encoding: .utf8)) ?? ""
     check(model.contains("list.ownEntries(Self.me)") && model.contains("hiddenKeys.subtract(own.keys)"),
           "enforce keeps MenuStack's own icon switched on")
+    check(main.contains("statusItem.menu = menu") && main.contains("model.showMenu ="), "copied menus hang from MenuStack's icon")
+    let mirror = (try? String(contentsOf: dir.appendingPathComponent("Mirror.swift"), encoding: .utf8)) ?? ""
+    check(mirror.contains("MenuCopy.canCopy(") && mirror.contains("customViews += 1"), "custom-drawn rows are counted, never dropped silently")
     let store = (try? String(contentsOf: dir.appendingPathComponent("AllowListStore.swift"), encoding: .utf8)) ?? ""
     check(store.contains("beginSheetModal(for: window"), "the Open panel is a sheet on Settings")
 }

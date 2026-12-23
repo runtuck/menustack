@@ -21,7 +21,7 @@ enum MenuMirror {
         AXUIElementSetMessagingTimeout(menu, 0.25)
         guard depth < 5, let children: [AXUIElement] = MenuBarReader.copy(menu, kAXChildrenAttribute) else { return nil }
         var result: [MenuEntry] = []
-        var copied = 0, uncopyable = 0
+        var copied = 0, uncopyable = 0, customViews = 0
         for (index, child) in children.prefix(200).enumerated() {
             // A slow app: give up and let the caller open the real menu instead.
             if Date() > deadline { return nil }
@@ -31,6 +31,8 @@ enum MenuMirror {
             let enabled = (MenuBarReader.copy(child, kAXEnabledAttribute) as Bool?) ?? true
             let sub = Self.menu(of: child)
             if title.isEmpty && sub == nil {
+                // A row the app draws itself shows up as an untitled item holding a group or control.
+                if let kids: [AXUIElement] = MenuBarReader.copy(child, kAXChildrenAttribute), !kids.isEmpty { customViews += 1 }
                 if enabled { uncopyable += 1 }
                 else { result.append(.separator(path: path + [index])) }
                 continue
@@ -51,7 +53,7 @@ enum MenuMirror {
                                     keyChar: key, keyModifiers: mods, children: children, element: AXRef(element: child)))
             copied += 1
         }
-        guard copied > 0, uncopyable <= copied else { return nil }
+        guard MenuCopy.canCopy(copied: copied, uncopyable: uncopyable, customViews: customViews) else { return nil }
         return MenuEntry.tidy(result)
     }
 

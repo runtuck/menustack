@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4
+
+- Fixed: an app's menu opened from the list could show a scroll arrow with its top cut off. Copied menus now hang from the MenuStack icon the way the system places any menu bar menu, fully on screen.
+- Fixed: menus with rows the app draws itself (color swatches, sliders) were copied without those rows, so choices went missing (ScreenInk's Color and Thickness, for example). MenuStack now opens the app's real menu for these, under the app's icon shown for a moment, instead of an incomplete copy.
+
 ## 1.0.3
 
 - MenuStack never hides its own icon. If its switch in System Settings › Menu Bar › Allow in the Menu Bar is turned off, MenuStack turns it back on, and its icon is shown again at every launch, including after an update.

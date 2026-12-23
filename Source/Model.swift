@@ -416,6 +416,8 @@ final class Model {
 
     /// MenuStack's icon on screen, in Cocoa coordinates.
     @ObservationIgnored var anchorRect: (() -> NSRect?)?
+    /// Shows a menu from MenuStack's icon and returns when it closes.
+    @ObservationIgnored var showMenu: ((NSMenu) -> Void)?
 
     /// An item shown for a moment so it can be opened; switched off again by `endTemporary`.
     struct Temporary { let keys: [String]; let token: UUID }
@@ -444,6 +446,9 @@ final class Model {
             switch result {
             case .menu(let entries): return .menu(entries, item: item.element, secondary: secondary, temporary: nil)
             case .opened: return .opened
+            case .realMenu:
+                OpenLog.note("  menu can't be copied; opening by showing")
+                return await openByShowing(row, secondary: secondary, pids: pids)
             case .panel(let windows):
                 if await closePanels(windows, of: item.element, pids: pids, secondary: secondary) {
                     OpenLog.note("  closed the parked panel; opening by showing")
@@ -466,10 +471,13 @@ final class Model {
         case menu([MenuEntry]), opened, nothing
         /// Panels opened and left where the app put them (`movePanels` was false).
         case panel(Set<CGWindowID>)
+        /// A menu that can't be copied opened from a parked icon, and was closed again.
+        case realMenu
         var description: String {
             switch self {
             case .menu(let e): "menu(\(e.count) entries)"
             case .panel(let w): "panel(\(w.count))"
+            case .realMenu: "real menu"
             case .opened: "opened"
             case .nothing: "nothing"
             }
@@ -526,7 +534,18 @@ final class Model {
                 for _ in 0..<10 where MenuMirror.menu(of: item.element) != nil { usleep(10_000) }
                 return (true, entries)
             }).value
-            if found.open { return found.entries.map { .menu($0) } ?? .opened }
+            if found.open {
+                if let entries = found.entries { return .menu(entries) }
+                // A menu that can't be copied opened from an icon parked off screen: it would hang at the screen's
+                // edge, cut off. Close it; the caller shows the icon and opens the real menu there.
+                if !movePanels {
+                    await Task.detached(operation: {
+                        if let menu = MenuMirror.menu(of: item.element) { MenuMirror.cancel(menu) }
+                    }).value
+                    return .realMenu
+                }
+                return .opened
+            }
             let panels = WindowWatch.newPanels(of: pids, since: before)
             if !panels.isEmpty {
                 if !movePanels { return .panel(Set(panels.map(\.id))) }
@@ -564,7 +583,14 @@ final class Model {
     func present(_ entries: [MenuEntry], item: AXRef, secondary: Bool, temporary: Temporary?, at origin: NSPoint) async {
         let picker = MirrorPicker()
         let menu = MenuMirror.build(entries, picker: picker)
-        menu.popUp(positioning: nil, at: origin, in: nil)
+        if let showMenu {
+            // Hung from MenuStack's icon like any menu bar menu: macOS places it right under the icon, fully on screen.
+            showMenu(menu)
+        } else {
+            let visible = NSScreen.screens.first { $0.frame.contains(origin) }?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
+            let at = MenuCopy.origin(under: CGRect(origin: origin, size: .zero), menuWidth: menu.size.width, visible: visible)
+            menu.popUp(positioning: nil, at: at, in: nil)
+        }
         if let choice = picker.picked {
             let element = choice.element, path = choice.path
             await Task.detached {
@@ -655,7 +681,7 @@ final class Model {
             endTemporary(keys, token: token)
             notice = "\(row.appName) didn’t open its menu. Try again, or open \(row.appName) itself."
             return .nothing
-        case .opened, .panel:
+        case .opened, .panel, .realMenu:
             // Hide it again once what it opened closes: seen and gone, or after 10 minutes.
             openTask?.cancel()
             openTask = Task { @MainActor [weak self] in

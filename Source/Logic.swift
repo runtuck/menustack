@@ -483,6 +483,25 @@ enum ReleaseCheck {
     }
 }
 
+// MARK: - Copying menus
+
+enum MenuCopy {
+    /// Whether a menu read over Accessibility can be shown as a copy. A row drawn by the app itself (a custom view:
+    /// an untitled item holding a group, slider, swatches) can't be copied, and a copy without it would be missing
+    /// choices, so the app's real menu is shown instead.
+    static func canCopy(copied: Int, uncopyable: Int, customViews: Int) -> Bool {
+        copied > 0 && customViews == 0 && uncopyable <= copied
+    }
+
+    /// Where a copied menu's top left goes when it can't hang from MenuStack's icon: under `anchor` (Cocoa screen
+    /// coordinates), never above the area under the menu bar and never past the screen's sides.
+    static func origin(under anchor: CGRect, menuWidth: CGFloat, visible: CGRect) -> CGPoint {
+        let x = min(max(anchor.minX, visible.minX), max(visible.minX, visible.maxX - menuWidth))
+        let y = min(anchor.minY, visible.maxY)
+        return CGPoint(x: x, y: y)
+    }
+}
+
 // MARK: - Settings window
 
 enum SettingsFrame {
